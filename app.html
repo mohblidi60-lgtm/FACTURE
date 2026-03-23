@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEPAM – Générateur de Factures</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;--accent:#2f81f7;--accent-dim:rgba(47,129,247,.12);--gold:#c9922a;--gold-dim:rgba(201,146,42,.13);--text:#e6edf3;--text2:#8b949e;--green:#3fb950;--red:#f85149;--r:8px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;font-size:13px}
+.sidebar{width:285px;min-width:285px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;height:100vh;position:sticky;top:0;overflow-y:auto}
+.sb-head{padding:18px 16px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.sb-logo{width:34px;height:34px;background:linear-gradient(135deg,#2f81f7,#1a6cd4);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.sb-title{font-weight:700;font-size:14px;line-height:1.2}.sb-sub{font-size:11px;color:var(--text2)}
+.sb-body{padding:14px 12px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;flex:1}
+.sec-lbl{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--text2);margin-bottom:7px;display:flex;align-items:center;justify-content:space-between}
+.fld{display:flex;flex-direction:column;gap:3px}.fld label{font-size:11px;font-weight:500;color:var(--text2)}
+.fld input,.fld select,.fld textarea{background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:'Inter',sans-serif;font-size:12px;padding:6px 9px;outline:none;transition:border-color .15s;width:100%}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.fld input::placeholder,.fld textarea::placeholder{color:var(--text2);opacity:.5}
+.fld select option{background:var(--surface2)}.fld textarea{resize:vertical;min-height:50px;line-height:1.4}
+.fld-row{display:flex;gap:7px}.fld-row .fld{flex:1}.flds-g{display:flex;flex-direction:column;gap:7px}
+.main{flex:1;padding:26px 30px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+.pg-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.pg-title{font-size:19px;font-weight:700}
+.badge{font-family:'JetBrains Mono',monospace;font-size:12px;padding:4px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;color:var(--text2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.card-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-hdr h3{font-size:13px;font-weight:600}
+
+/* Product rows table */
+table{width:100%;border-collapse:collapse}
+thead th{background:var(--surface2);padding:8px 10px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--text2);border-bottom:1px solid var(--border)}
+.prod-row{border-bottom:1px solid var(--border)}
+.prod-row:last-child{border-bottom:none}
+.prod-row:hover .row-fields{background:rgba(255,255,255,.01)}
+.row-fields td{padding:5px 8px;vertical-align:middle}
+.row-sub{border-bottom:1px solid var(--border);background:rgba(47,129,247,.03)}
+.row-sub:last-child{border-bottom:none}
+.row-sub td{padding:4px 8px;vertical-align:middle}
+
+/* Row number badges */
+.num-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:white;font-size:11px;font-weight:600;flex-shrink:0}
+.num-badge-sub{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:10px;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+
+.td-in{background:transparent;border:1px solid transparent;border-radius:4px;color:var(--text);font-family:'Inter',sans-serif;font-size:12px;padding:4px 7px;outline:none;width:100%;transition:all .12s}
+.td-in:focus{border-color:var(--accent);background:var(--surface2)}
+.td-in.mono{font-family:'JetBrains Mono',monospace;font-size:11px}
+.td-in.ref{color:var(--text2);font-style:italic;font-size:11px}
+.td-mt{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gold);font-weight:500;padding:4px 7px;text-align:right;min-width:100px;white-space:nowrap}
+.td-mt-empty{padding:4px 7px;min-width:100px}
+.del-btn{background:none;border:none;color:var(--text2);cursor:pointer;padding:2px 6px;border-radius:4px;font-size:13px;transition:all .12s}
+.del-btn:hover{color:var(--red);background:rgba(248,81,73,.1)}
+
+/* Connector line between 1 and 1.2 */
+.connector-cell{width:40px;text-align:center;padding:0 8px !important}
+.connector{display:flex;align-items:center;justify-content:center;height:100%}
+.conn-line{width:1px;height:20px;background:var(--border);margin:0 auto}
+
+.totals{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);border-top:1px solid var(--border)}
+.tot-box{background:var(--surface);padding:13px 16px}
+.tot-box.hl{background:var(--gold-dim)}
+.tot-lbl{font-size:11px;color:var(--text2);font-weight:500;margin-bottom:4px}
+.tot-val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600}
+.tot-box.hl .tot-val{color:var(--gold)}
+.tot-curr{font-size:10px;color:var(--text2);margin-left:4px;font-weight:400}
+.lettres-area{padding:13px 16px;border-top:1px solid var(--border)}
+.lettres-lbl{font-size:11px;color:var(--text2);font-weight:500;margin-bottom:5px}
+.lettres-val{font-style:italic;font-size:12px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:8px 12px;min-height:36px;line-height:1.5}
+.add-btn{display:flex;align-items:center;gap:6px;padding:9px 14px;border-top:1px solid var(--border);background:none;border-left:none;border-right:none;border-bottom:none;color:var(--text2);font-family:'Inter',sans-serif;font-size:12px;cursor:pointer;width:100%;transition:all .12s}
+.add-btn:hover{color:var(--accent);background:var(--accent-dim)}
+.cli-wrap{position:relative}
+.cli-dd{position:absolute;top:calc(100% + 3px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:6px;z-index:100;max-height:190px;overflow-y:auto;display:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.cli-dd.show{display:block}
+.cli-opt{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s}
+.cli-opt:last-child{border-bottom:none}.cli-opt:hover{background:var(--accent-dim)}
+.cli-opt-name{font-weight:600;font-size:12px}.cli-opt-info{font-size:10px;color:var(--text2);margin-top:1px}
+.btn-sc{font-size:11px;padding:4px 9px;background:var(--accent-dim);border:1px solid var(--accent);color:var(--accent);border-radius:5px;cursor:pointer;font-family:'Inter',sans-serif;transition:all .12s}
+.btn-sc:hover{background:var(--accent);color:#fff}
+.act-bar{display:flex;align-items:center;gap:10px;padding:13px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+.btn-gen{padding:9px 20px;background:var(--accent);color:#fff;border:none;border-radius:6px;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s;display:flex;align-items:center;gap:7px}
+.btn-gen:hover{background:#1a6cd4}.btn-gen:disabled{background:var(--surface2);color:var(--text2);cursor:not-allowed}
+.btn-rst{padding:9px 14px;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:6px;font-family:'Inter',sans-serif;font-size:12px;cursor:pointer;transition:all .12s}
+.btn-rst:hover{color:var(--text);border-color:var(--text2)}
+.spacer{flex:1}.status{font-size:12px;color:var(--green);display:none}.status.show{display:block}
+.err-msg{font-size:12px;color:var(--red);display:none;max-width:340px}.err-msg.show{display:block}
+.loader{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.loader.show{display:flex}
+.spin{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-txt{color:var(--text);font-size:13px}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="loader" id="loader"><div class="spin"></div><div class="load-txt">Génération du document Word...</div></div>
+<aside class="sidebar">
+  <div class="sb-head"><div class="sb-logo">📄</div><div><div class="sb-title">MEPAM</div><div class="sb-sub">Générateur de Factures</div></div></div>
+  <div class="sb-body">
+    <div>
+      <div class="sec-lbl">Facture</div>
+      <div class="flds-g">
+        <div class="fld-row">
+          <div class="fld"><label>N° Facture</label><input type="text" id="numFacture" placeholder="2026-029"></div>
+          <div class="fld"><label>Date</label><input type="date" id="dateFacture"></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Client (DOIT)</span><button class="btn-sc" onclick="saveClient()">💾 Sauver</button></div>
+      <div class="flds-g">
+        <div class="cli-wrap">
+          <div class="fld"><label>Nom du Client</label><input type="text" id="clientNom" placeholder="Rechercher ou saisir..." autocomplete="off" oninput="searchClients(this.value)" onfocus="searchClients(this.value)"></div>
+          <div class="cli-dd" id="cliDD"></div>
+        </div>
+        <div class="fld-row">
+          <div class="fld"><label>RC</label><input type="text" id="clientRC" placeholder="25 B 0812886-00/09"></div>
+          <div class="fld"><label>NIF</label><input type="text" id="clientNIF" placeholder="2000268292"></div>
+        </div>
+        <div class="fld-row">
+          <div class="fld"><label>Article</label><input type="text" id="clientArticle" placeholder="002509081288627"></div>
+          <div class="fld"><label>NIS</label><input type="text" id="clientNIS" placeholder="002509230009163"></div>
+        </div>
+        <div class="fld"><label>Adresse</label><textarea id="clientAdresse" placeholder="Rue Mendah Mohamed N° 113..."></textarea></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-lbl">Paiement</div>
+      <div class="fld"><label>Mode de Paiement</label>
+        <select id="modePaiement" onchange="updateTotals()"><option>Par Versement</option><option>Par Chèque</option><option>Espèces</option><option>Virement Bancaire</option><option>Par Traite</option></select>
+      </div>
+      <div class="fld"><label>Remise (DA)</label>
+        <input type="number" id="remise" min="0" step="0.01" value="0" placeholder="0,00" oninput="updateTotals()">
+      </div>
+    </div>
+  </div>
+</aside>
+<main class="main">
+  <div class="pg-head"><div class="pg-title">Nouvelle Facture</div><div class="badge" id="badgeNum">N° —</div></div>
+  <div class="card">
+    <div class="card-hdr">
+      <h3>Produits / Prestations</h3>
+      <button class="btn-gen" style="padding:5px 12px;font-size:11px" onclick="addRow()">+ Produit</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th style="width:40px"></th>
+        <th>Désignation</th>
+        <th style="width:95px">Quantité</th>
+        <th style="width:58px">Unité</th>
+        <th style="width:125px">Prix Unit. HT</th>
+        <th style="width:115px;text-align:right">Montant HT</th>
+        <th style="width:30px"></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <button class="add-btn" onclick="addRow()">＋ Ajouter un produit</button>
+    <div class="totals">
+      <div class="tot-box"><div class="tot-lbl">Montant HT Brut</div><div class="tot-val" id="tHT">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box" id="boxRemise" style="display:none"><div class="tot-lbl" id="lblRemise">Remise (0%)</div><div class="tot-val" style="color:var(--red)" id="tRemise">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box" id="boxHTNet" style="display:none"><div class="tot-lbl">Net HT</div><div class="tot-val" id="tHTNet">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box"><div class="tot-lbl">TVA 19%</div><div class="tot-val" id="tTVA">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box hl"><div class="tot-lbl">Montant TTC</div><div class="tot-val" id="tTTC">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box" id="boxTimbre" style="display:none"><div class="tot-lbl">Timbre Fiscal (0,5%)</div><div class="tot-val" id="tTimbre">0,00<span class="tot-curr">DA</span></div></div>
+      <div class="tot-box hl" id="boxNet" style="display:none"><div class="tot-lbl">Net à Payer</div><div class="tot-val" id="tNet">0,00<span class="tot-curr">DA</span></div></div>
+    </div>
+    <div class="lettres-area">
+      <div class="lettres-lbl">Arrêtée la présente facture à la somme de :</div>
+      <div class="lettres-val" id="montantLettres">—</div>
+    </div>
+  </div>
+  <div class="act-bar">
+    <button class="btn-gen" id="btnGen" onclick="generateDocx()">⬇ Télécharger Word (.docx)</button>
+    <button class="btn-rst" onclick="resetForm()">↺ Réinitialiser</button>
+    <div class="spacer"></div>
+    <span class="status" id="statusOk">✓ Document généré avec succès</span>
+    <span class="err-msg" id="errMsg"></span>
+  </div>
+</main>
+<script>
+// CLIENT DB
+function getClients(){try{return JSON.parse(localStorage.getItem('mepam_clients')||'[]')}catch(e){return[]}}
+function setClients(a){localStorage.setItem('mepam_clients',JSON.stringify(a))}
+function saveClient(){
+  const nom=g('clientNom').trim();if(!nom){alert('Veuillez saisir le nom du client.');return}
+  const arr=getClients(),idx=arr.findIndex(c=>c.nom.toLowerCase()===nom.toLowerCase());
+  const d={nom,rc:g('clientRC'),nif:g('clientNIF'),article:g('clientArticle'),nis:g('clientNIS'),adresse:g('clientAdresse')};
+  if(idx>=0){arr[idx]=d;alert('Client mis à jour : '+nom)}else{arr.push(d);alert('Client sauvegardé : '+nom)}
+  setClients(arr);
+}
+function searchClients(q){
+  const dd=document.getElementById('cliDD'),arr=getClients(),ql=q.toLowerCase().trim();
+  const res=ql?arr.filter(c=>c.nom.toLowerCase().includes(ql)):arr;
+  if(!res.length){dd.classList.remove('show');return}
+  dd.innerHTML=res.map(c=>{const i=arr.indexOf(c);return`<div class="cli-opt" onclick="selectClient(${i})"><div class="cli-opt-name">${c.nom}</div><div class="cli-opt-info">RC: ${c.rc||'—'} | NIF: ${c.nif||'—'}</div></div>`}).join('');
+  dd.classList.add('show');
+}
+function selectClient(i){
+  const c=getClients()[i];if(!c)return;
+  s('clientNom',c.nom);s('clientRC',c.rc||'');s('clientNIF',c.nif||'');s('clientArticle',c.article||'');s('clientNIS',c.nis||'');s('clientAdresse',c.adresse||'');
+  document.getElementById('cliDD').classList.remove('show');
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.cli-wrap'))document.getElementById('cliDD').classList.remove('show')});
+
+// ROWS
+let rid=0;
+function addRow(){
+  rid++;const id=rid;
+  const rowNum=document.querySelectorAll('tr[data-main]').length+1;
+  const tbody=document.getElementById('tbody');
+
+  // Main row (N = 1, 2, 3...)
+  const trMain=document.createElement('tr');
+  trMain.className='prod-row';trMain.dataset.main=id;
+  trMain.innerHTML=`
+    <td style="padding:6px 8px;text-align:center">
+      <span class="num-badge" id="nb${id}">${rowNum}</span>
+    </td>
+    <td><input class="td-in" id="ref${id}" placeholder="Référence (ex: Chant PVC Réf: S0006)" oninput="syncMt(${id})"></td>
+    <td colspan="3"></td>
+    <td class="td-mt-empty"></td>
+    <td><button class="del-btn" onclick="delRow(${id})" title="Supprimer">✕</button></td>`;
+  tbody.appendChild(trMain);
+
+  // Sub row (N.2)
+  const trSub=document.createElement('tr');
+  trSub.className='row-sub';trSub.dataset.sub=id;
+  trSub.innerHTML=`
+    <td style="padding:4px 8px;text-align:center">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0">
+        <div style="width:1px;height:6px;background:var(--border)"></div>
+        <span class="num-badge-sub">${rowNum}.2</span>
+        <div style="width:1px;height:6px;background:var(--border)"></div>
+      </div>
+    </td>
+    <td><input class="td-in td-in ref" id="desig${id}" placeholder="Détail (ex: 0,8x22mm)" oninput="syncMt(${id})"></td>
+    <td><input class="td-in mono" id="qty${id}" type="number" min="0" placeholder="0" oninput="calcRow(${id})"></td>
+    <td><input class="td-in" id="unite${id}" value="Ml" style="max-width:52px"></td>
+    <td><input class="td-in mono" id="pu${id}" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcRow(${id})"></td>
+    <td class="td-mt" id="mt${id}">0,00</td>
+    <td></td>`;
+  tbody.appendChild(trSub);
+  updateTotals();
+}
+
+function delRow(id){
+  const main=document.querySelector(`tr[data-main="${id}"]`);
+  const sub=document.querySelector(`tr[data-sub="${id}"]`);
+  if(main)main.remove();if(sub)sub.remove();
+  renumRows();updateTotals();
+}
+
+function renumRows(){
+  let n=1;
+  document.querySelectorAll('tr[data-main]').forEach(tr=>{
+    const id=tr.dataset.main;
+    const nb=document.getElementById('nb'+id);
+    if(nb)nb.textContent=n;
+    const subNb=document.querySelector(`tr[data-sub="${id}"] .num-badge-sub`);
+    if(subNb)subNb.textContent=n+'.2';
+    n++;
+  });
+}
+
+function syncMt(id){}  // placeholder
+
+function calcRow(id){
+  const qty=parseFloat(document.getElementById('qty'+id)?.value)||0;
+  const pu=parseFloat(document.getElementById('pu'+id)?.value)||0;
+  const mt=qty*pu;
+  const el=document.getElementById('mt'+id);
+  if(el)el.textContent=fmt(mt);
+  updateTotals();
+}
+
+function updateTotals(){
+  let htBrut=0;
+  document.querySelectorAll('tr[data-sub]').forEach(tr=>{
+    const id=tr.dataset.sub;
+    const el=document.getElementById('mt'+id);
+    if(el)htBrut+=parseFloat(el.textContent.replace(/[\s\u202f]/g,'').replace(',','.'))||0;
+  });
+  const remVal=Math.round((parseFloat(document.getElementById('remise')?.value)||0)*100)/100;
+  const htNet=Math.round((htBrut-remVal)*100)/100;
+  const tva=Math.round(htNet*0.19*100)/100;
+  const ttc=Math.round((htNet+tva)*100)/100;
+  const mode=(document.getElementById('modePaiement')?.value||'').toLowerCase();
+  let timbre=0,net=ttc;
+  if(mode==='espèces'||mode==='especes'){
+    if(ttc>100000)      timbre=Math.round(ttc*0.02*100)/100;
+    else if(ttc>30000)  timbre=Math.round(ttc*0.015*100)/100;
+    else if(ttc>300)    timbre=Math.round(ttc*0.01*100)/100;
+    net=Math.round((ttc+timbre)*100)/100;
+  }
+
+  document.getElementById('tHT').innerHTML=fmt(htBrut)+'<span class="tot-curr">DA</span>';
+  
+  const bR=document.getElementById('boxRemise');
+  const bN=document.getElementById('boxHTNet');
+  if(remVal>0){
+    bR.style.display=''; bN.style.display='';
+    document.getElementById('lblRemise').textContent='Remise';
+    document.getElementById('tRemise').innerHTML=fmt(remVal)+'<span class="tot-curr">DA</span>';
+    document.getElementById('tHTNet').innerHTML=fmt(htNet)+'<span class="tot-curr">DA</span>';
+  } else { bR.style.display='none'; bN.style.display='none'; }
+
+  document.getElementById('tTVA').innerHTML=fmt(tva)+'<span class="tot-curr">DA</span>';
+  document.getElementById('tTTC').innerHTML=fmt(ttc)+'<span class="tot-curr">DA</span>';
+
+  const bT=document.getElementById('boxTimbre');
+  const bNet=document.getElementById('boxNet');
+  if(timbre>0){
+    bT.style.display=''; bNet.style.display='';
+    document.getElementById('tTimbre').innerHTML=fmt(timbre)+'<span class="tot-curr">DA</span>';
+    document.getElementById('tNet').innerHTML=fmt(net)+'<span class="tot-curr">DA</span>';
+  } else { bT.style.display='none'; bNet.style.display='none'; }
+
+  document.getElementById('montantLettres').textContent=toWords(net||ttc);
+}
+
+// HELPERS
+function g(id){return(document.getElementById(id)||{}).value||''}
+function s(id,v){const el=document.getElementById(id);if(el)el.value=v}
+function fmt(n){return isNaN(n)?'0,00':n.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtDate(str){if(!str)return'';const d=new Date(str);return isNaN(d)?str:d.toLocaleDateString('fr-FR')}
+document.getElementById('numFacture').addEventListener('input',function(){document.getElementById('badgeNum').textContent=this.value?'N° '+this.value:'N° —'});
+document.getElementById('dateFacture').valueAsDate=new Date();
+
+// MONTANT EN LETTRES
+function toWords(n){
+  if(!n||n===0)return'—';const ent=Math.floor(n),cts=Math.round((n-ent)*100);
+  let res=conv(ent)+' Dinars Algériens';if(cts>0)res+=' Et '+conv(cts)+' Centimes';res+='.';
+  return res.charAt(0).toUpperCase()+res.slice(1);
+}
+function conv(n){
+  if(n===0)return'zéro';
+  const U=['','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+  const D=['','','vingt','trente','quarante','cinquante','soixante','soixante-dix','quatre-vingts','quatre-vingt-dix'];
+  function c(n){
+    if(n<20)return U[n];
+    if(n<100){const d=Math.floor(n/10),u=n%10;if(d===7)return'soixante-'+U[10+u];if(d===9)return'quatre-vingt-'+U[10+u];if(d===8)return u===0?'quatre-vingts':'quatre-vingt-'+U[u];return D[d]+(u>0?(u===1&&d>1?'-et-un':'-'+U[u]):'')}
+    if(n<1000){const h=Math.floor(n/100),r=n%100;const p=h===1?'cent':c(h)+'-cent';return r===0?p:(h===1?'cent-':c(h)+'-cent-')+c(r)}
+    if(n<1000000){const k=Math.floor(n/1000),r=n%1000;const p=k===1?'mille':c(k)+'-mille';return r===0?p:p+'-'+c(r)}
+    if(n<1000000000){const m=Math.floor(n/1000000),r=n%1000000;const p=m===1?'un million':c(m)+' millions';return r===0?p:p+' '+c(r)}
+    return String(n);
+  }
+  return c(n);
+}
+
+// RESET
+function resetForm(){
+  if(!confirm('Réinitialiser le formulaire ?'))return;
+  ['numFacture','clientNom','clientRC','clientNIF','clientArticle','clientNIS','clientAdresse'].forEach(id=>s(id,''));
+  document.getElementById('dateFacture').valueAsDate=new Date();document.getElementById('modePaiement').selectedIndex=0;
+  document.getElementById('tbody').innerHTML='';document.getElementById('badgeNum').textContent='N° —';
+  rid=0;addRow();addRow();addRow();updateTotals();
+}
+
+// GENERATE
+async function generateDocx(){
+  const btn=document.getElementById('btnGen'),errEl=document.getElementById('errMsg');
+  const rows=[];
+  document.querySelectorAll('tr[data-main]').forEach(tr=>{
+    const id=tr.dataset.main;
+    const ref=(document.getElementById('ref'+id)?.value||'').trim();
+    const desig=(document.getElementById('desig'+id)?.value||'').trim();
+    const qty=parseFloat(document.getElementById('qty'+id)?.value)||0;
+    const unite=document.getElementById('unite'+id)?.value||'Ml';
+    const pu=parseFloat(document.getElementById('pu'+id)?.value)||0;
+    const desigFull = ref && desig ? ref+'\n'+desig : (ref||desig);
+    if(!desigFull) return;
+    rows.push({desig:desigFull, qty, unite, pu, mt:qty*pu});
+  });
+  if(!rows.length){alert('Veuillez ajouter au moins un produit.');return}
+  const htBrut=rows.reduce((s,r)=>s+r.mt,0);
+  const remVal=Math.round((parseFloat(document.getElementById('remise')?.value)||0)*100)/100;
+  const htNet=Math.round((htBrut-remVal)*100)/100;
+  const tva=Math.round(htNet*0.19*100)/100;
+  const ttc=Math.round((htNet+tva)*100)/100;
+  const mode=g('modePaiement');
+  const modeLow=mode.toLowerCase();
+  let timbre=0;
+  if(modeLow==='espèces'||modeLow==='especes'){
+    if(ttc>100000)     timbre=Math.round(ttc*0.02*100)/100;
+    else if(ttc>30000) timbre=Math.round(ttc*0.015*100)/100;
+    else if(ttc>300)   timbre=Math.round(ttc*0.01*100)/100;
+  }
+  const net=Math.round((ttc+timbre)*100)/100;
+  const payload={
+    num:g('numFacture')||'—',date:fmtDate(g('dateFacture')),
+    clientNom:g('clientNom')||'—',clientRC:g('clientRC'),clientNIF:g('clientNIF'),
+    clientArticle:g('clientArticle'),clientNIS:g('clientNIS'),clientAdresse:g('clientAdresse'),
+    mode,remise:remVal,rows,ht:htBrut,tva,ttc,timbre,lettres:toWords(net||ttc)
+  };
+  btn.disabled=true;errEl.classList.remove('show');
+  document.getElementById('loader').classList.add('show');
+  try{
+    const resp=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!resp.ok){const t=await resp.text();throw new Error(t)}
+    const blob=await resp.blob(),url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`Facture_${payload.num}.docx`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+    const st=document.getElementById('statusOk');st.classList.add('show');setTimeout(()=>st.classList.remove('show'),3500);
+  }catch(e){errEl.textContent='✗ '+e.message;errEl.classList.add('show');setTimeout(()=>errEl.classList.remove('show'),6000)}
+  finally{document.getElementById('loader').classList.remove('show');btn.disabled=false}
+}
+
+// INIT - prefill with template data
+(function(){
+  s('numFacture','2026-029');
+  document.getElementById('dateFacture').value = '2026-03-10';
+  document.getElementById('badgeNum').textContent = 'N° 2026-029';
+  s('clientNom','EURL AMIGO ACS');
+  s('clientRC','25 B 0812886-00/09');
+  s('clientNIF','2000268292');
+  s('clientArticle','002509081288627');
+  s('clientNIS','002509230009163');
+  s('clientAdresse','RUE MENDAH MOHAMED N° 113 ZAOUIA BENI TAMOU BLIDA');
+  document.getElementById('modePaiement').value='Par Versement';
+
+  // Product rows
+  const produits = [
+    {ref:'Chant PVC Réf: S0006', detail:'0,4x22mm', qty:180000, unite:'Ml', pu:5.04},
+    {ref:'Chant PVC Réf: S0002', detail:'0,8x22mm', qty:200700, unite:'Ml', pu:10.08},
+    {ref:'Chant PVC Réf: W0001', detail:'0,8x22mm', qty:89100,  unite:'Ml', pu:14.29},
+  ];
+  for(const p of produits){
+    addRow();
+    const id=rid;
+    const refEl=document.getElementById('ref'+id);
+    const desigEl=document.getElementById('desig'+id);
+    const qtyEl=document.getElementById('qty'+id);
+    const uniteEl=document.getElementById('unite'+id);
+    const puEl=document.getElementById('pu'+id);
+    if(refEl) refEl.value=p.ref;
+    if(desigEl) desigEl.value=p.detail;
+    if(qtyEl) qtyEl.value=p.qty;
+    if(uniteEl) uniteEl.value=p.unite;
+    if(puEl) puEl.value=p.pu;
+    calcRow(id);
+  }
+})();
+</script>
+</body>
+</html>
